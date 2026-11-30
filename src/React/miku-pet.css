@@ -1,0 +1,73 @@
+.miku-pet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  pointer-events: none;
+}
+
+.miku-pet {
+  position: absolute;
+  width: min(clamp(116px, 13vw, 210px), 48svh);
+  visibility: hidden;
+  will-change: transform;
+}
+
+.miku-pet[data-ready="true"] {
+  visibility: visible;
+}
+
+.miku-pet-hitbox {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.miku-pet-hitbox.is-dragging {
+  cursor: grabbing;
+}
+
+.miku-pet-hitbox canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 12px 23px #00c8c530);
+}
+
+.miku-pet-toggle {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  padding: 8px 12px;
+  border: 1px solid #ffffff20;
+  border-radius: 8px;
+  background: #17131fe8;
+  color: #ddd0f7;
+  font: 12px system-ui, sans-serif;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+body:has(.original-swarm-controls) .miku-pet-toggle {
+  bottom: 65px;
+}
+
+.miku-pet-hitbox:focus-visible,
+.miku-pet-toggle:focus-visible {
+  outline: 2px solid #a476ff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .miku-pet-toggle {
+    right: 12px;
+  }
+
+  body:has(.original-swarm-controls) .miku-pet-toggle {
+    bottom: 125px;
+  }
+}
