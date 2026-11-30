@@ -21,6 +21,8 @@ const LetterGlitch = ({
       color: string;
       targetColor: string;
       colorProgress: number;
+      flowX: number;
+      flowY: number;
     }[]
   >([]);
   const grid = useRef({ columns: 0, rows: 0 });
@@ -146,6 +148,8 @@ const LetterGlitch = ({
       color: getRandomColor(),
       targetColor: getRandomColor(),
       colorProgress: 1,
+      flowX: 0,
+      flowY: 0,
     }));
   };
 
@@ -189,7 +193,7 @@ const LetterGlitch = ({
       const y = Math.floor(index / grid.current.columns) * charHeight;
       ctx.fillStyle = letter.color;
       if (arrival.current.done) {
-        ctx.fillText(letter.char, x, y);
+        ctx.fillText(letter.char, x + letter.flowX, y + letter.flowY);
         return;
       }
       // Stable per-cell seeds keep each flight path consistent across frames.
@@ -258,6 +262,21 @@ const LetterGlitch = ({
     }
   };
 
+  const settleFlow = () => {
+    let moving = false;
+    letters.current.forEach(letter => {
+      if (Math.abs(letter.flowX) < 0.1 && Math.abs(letter.flowY) < 0.1) {
+        letter.flowX = 0;
+        letter.flowY = 0;
+        return;
+      }
+      letter.flowX *= 0.86;
+      letter.flowY *= 0.86;
+      moving = true;
+    });
+    return moving;
+  };
+
   const animate = () => {
     const now = Date.now();
     if (!arrival.current.done) {
@@ -265,10 +284,13 @@ const LetterGlitch = ({
       animationRef.current = requestAnimationFrame(animate);
       return;
     }
+    const flowing = settleFlow();
     if (now - lastGlitchTime.current >= glitchSpeed) {
       updateLetters();
       drawLetters();
       lastGlitchTime.current = now;
+    } else if (flowing) {
+      drawLetters();
     }
 
     if (smooth) {
@@ -302,11 +324,35 @@ const LetterGlitch = ({
     const enter = () => {if(!motion.matches) arrival.current = {start: performance.now(), done: false};};
     canvas.addEventListener('portfolio-region-enter', enter);
     const preference = () => {if (motion.matches) skip();};
+    const followPet = (event: Event) => {
+      if (motion.matches || !arrival.current.done) return;
+      const { x, y, dx, dy } = (event as CustomEvent<{x: number; y: number; dx: number; dy: number}>).detail;
+      const rect = canvas.getBoundingClientRect();
+      const localX = x - rect.left;
+      const localY = y - rect.top;
+      if (localX < -120 || localX > rect.width + 120 || localY < -120 || localY > rect.height + 120) return;
+      const speed = Math.hypot(dx, dy);
+      if (speed < 0.1) return;
+      const directionX = dx / speed;
+      const directionY = dy / speed;
+      letters.current.forEach((letter, index) => {
+        const cellX = (index % grid.current.columns) * charWidth;
+        const cellY = Math.floor(index / grid.current.columns) * charHeight;
+        const offsetX = cellX - localX;
+        const offsetY = cellY - localY;
+        const distance = Math.hypot(offsetX, offsetY);
+        if (distance >= 115) return;
+        const strength = (1 - distance / 115) ** 2;
+        letter.flowX = Math.max(-16, Math.min(16, letter.flowX + (directionX * 7 - directionY * 4) * strength));
+        letter.flowY = Math.max(-12, Math.min(12, letter.flowY + (directionY * 5 + directionX * 4) * strength));
+      });
+    };
     replay();
     resizeCanvas();
     animate();
     window.addEventListener('portfolio-motion-replay', replay);
     window.addEventListener('portfolio-motion-skip', skip);
+    window.addEventListener('portfolio-pet-position', followPet);
     motion.addEventListener('change', preference);
 
     let resizeTimeout: NodeJS.Timeout;
@@ -328,6 +374,7 @@ const LetterGlitch = ({
       canvas.removeEventListener('portfolio-region-enter', enter);
       window.removeEventListener('portfolio-motion-replay', replay);
       window.removeEventListener('portfolio-motion-skip', skip);
+      window.removeEventListener('portfolio-pet-position', followPet);
       motion.removeEventListener('change', preference);
       cancelAnimationFrame(animationRef.current!);
       window.removeEventListener("resize", handleResize);
