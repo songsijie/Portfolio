@@ -4,6 +4,8 @@ import "./miku-pet.css";
 const FRAME_WIDTH = 192;
 const FRAME_HEIGHT = 208;
 const HOLD_MS = 5 * 60_000;
+const PORTAL_OPEN_MS = 180;
+const ENTRANCE_MS = 640;
 const STORAGE_KEY = "portfolio-miku";
 const ACTIONS = {
   idle: { row: 0, frames: 6, fps: 5 },
@@ -42,7 +44,7 @@ function saveSettings(settings: PetSettings) {
   }
 }
 
-export default function MikuPet() {
+export default function MikuPet({ spriteUrl }: { spriteUrl: string }) {
   const [visible, setVisible] = useState(true);
   const settings = useRef<PetSettings>({});
   const layerRef = useRef<HTMLDivElement>(null);
@@ -69,8 +71,19 @@ export default function MikuPet() {
     const petSpace = document.querySelector<HTMLElement>("#home .hero-pet-space");
     const band = document.querySelector<HTMLElement>("#home .glitch-band");
     const sprite = new Image();
-    sprite.src = "/pets/miku-spritesheet.webp";
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    const openingAt = performance.now();
+    let decoded = false;
+    let assetFailed = false;
+    let entersUntil = 0;
+    let phase: "opening" | "entering" | "ready" = "opening";
+    pet.dataset.phase = phase;
+    hitbox.disabled = true;
+    sprite.src = spriteUrl;
+    sprite.decode().then(
+      () => { decoded = true; },
+      () => { assetFailed = true; },
+    );
     let animationFrame = 0;
     let previous = 0;
     let action: Action = "wave";
@@ -208,9 +221,29 @@ export default function MikuPet() {
     };
 
     const draw = (now: number) => {
+      if (assetFailed) {
+        pet.dataset.phase = "failed";
+        return;
+      }
+      if (phase === "opening" && decoded && (motion.matches || now >= openingAt + PORTAL_OPEN_MS)) {
+        phase = motion.matches ? "ready" : "entering";
+        pet.dataset.phase = phase;
+        action = motion.matches ? "idle" : "jump";
+        actionStarted = now;
+        entersUntil = now + (motion.matches ? 0 : ENTRANCE_MS);
+        pauseUntil = entersUntil + 950;
+        nextRestAction = entersUntil + 4000;
+        hitbox.disabled = phase !== "ready";
+      }
+      if (phase === "entering" && (now >= entersUntil || motion.matches)) {
+        phase = "ready";
+        pet.dataset.phase = phase;
+        setAction(motion.matches ? "idle" : "wave", now);
+        hitbox.disabled = false;
+      }
       const dt = Math.min((now - (previous || now)) / 1000, 0.05);
       previous = now;
-      if (!drag && now >= pauseUntil) {
+      if (phase === "ready" && !drag && now >= pauseUntil) {
         if (heldUntil > Date.now() || motion.matches) {
           if (!motion.matches && now >= nextRestAction) {
             const next = REST_ACTIONS[restIndex++ % REST_ACTIONS.length];
@@ -241,7 +274,7 @@ export default function MikuPet() {
         }
       }
 
-      if (sprite.complete && sprite.naturalWidth) {
+      if (decoded && phase !== "opening") {
         const state = ACTIONS[action];
         const index = motion.matches
           ? EXPRESSION_FRAMES[action] ?? 0
@@ -285,12 +318,13 @@ export default function MikuPet() {
       window.removeEventListener("resize", layout);
       window.removeEventListener("scroll", updateRoute);
     };
-  }, [visible]);
+  }, [spriteUrl, visible]);
 
   return (
     <div ref={layerRef} className="miku-pet-layer">
       {visible && (
         <div ref={petRef} className="miku-pet">
+          <span className="miku-pet-portal" aria-hidden="true" />
           <button ref={hitboxRef} type="button" className="miku-pet-hitbox" aria-label="点击初音未来查看反应，或拖动她">
             <canvas ref={canvasRef} width={FRAME_WIDTH} height={FRAME_HEIGHT} aria-hidden="true" />
           </button>

@@ -12,8 +12,74 @@
   will-change: transform;
 }
 
-.miku-pet[data-ready="true"] {
+.miku-pet[data-phase="opening"],
+.miku-pet[data-phase="entering"],
+.miku-pet[data-phase="ready"] {
   visibility: visible;
+}
+
+.miku-pet-portal {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: 3%;
+  width: 78%;
+  height: 16%;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #fff 30%, #edf9ff 63%, #cfeaff 76%, #fff 84%);
+  box-shadow: 0 0 13px #fff, 0 0 34px #c6ebffad;
+  opacity: 0;
+  transform: translateX(-50%) scale(0);
+}
+
+.miku-pet[data-phase="opening"] .miku-pet-portal {
+  animation: miku-portal-open 180ms ease-out both;
+}
+
+.miku-pet[data-phase="entering"] .miku-pet-portal {
+  animation: miku-portal-close 640ms ease-in both;
+}
+
+.miku-pet[data-phase="opening"] .miku-pet-hitbox {
+  visibility: hidden;
+}
+
+.miku-pet[data-phase="entering"] .miku-pet-hitbox {
+  pointer-events: none;
+}
+
+.miku-pet[data-phase="entering"] canvas {
+  transform-origin: center bottom;
+  animation: miku-portal-jump 640ms ease-out both;
+}
+
+@keyframes miku-portal-open {
+  from { opacity: 0; transform: translateX(-50%) scale(.08, .24); }
+  to { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+
+@keyframes miku-portal-close {
+  0%, 55% { opacity: 1; transform: translateX(-50%) scale(1); }
+  100% { opacity: 0; transform: translateX(-50%) scale(.1, .25); }
+}
+
+@keyframes miku-portal-jump {
+  0% { opacity: 0; transform: translateY(9%) scale(.15); }
+  30% { opacity: 1; transform: translateY(-15%) scale(.79); }
+  55% { opacity: 1; transform: translateY(-21%) scale(1.02); }
+  82% { transform: translateY(0) scale(1.04, .94); }
+  100% { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .miku-pet-portal {
+    display: none;
+  }
+
+  .miku-pet[data-phase="entering"] canvas {
+    animation: none;
+  }
 }
 
 .miku-pet-hitbox {

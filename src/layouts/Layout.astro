@@ -7,6 +7,7 @@ interface Props {
 
 const { title } = Astro.props;
 const canonicalUrl = new URL(Astro.url.pathname, "https://songsijie.cn").href;
+const mikuSprite = "/pets/miku-spritesheet.webp?v=2";
 ---
 
 <!doctype html>
@@ -16,6 +17,7 @@ const canonicalUrl = new URL(Astro.url.pathname, "https://songsijie.cn").href;
     <meta name="description" content="Dear Song 的个人网站：技术笔记、开发实践与正在成形的想法。" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preload" as="image" href={mikuSprite} fetchpriority="low" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content="Dear Song 的个人网站：技术笔记、开发实践与正在成形的想法。" />
     <meta property="og:url" content={canonicalUrl} />
@@ -46,7 +48,7 @@ const canonicalUrl = new URL(Astro.url.pathname, "https://songsijie.cn").href;
   </head>
   <body class="bg-[--background] md:px-48 lg:px-20 px-9">
     <slot />
-    <MikuPet client:load />
+    <MikuPet spriteUrl={mikuSprite} client:load />
   </body>
 </html>
 
