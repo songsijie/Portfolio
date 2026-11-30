@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const FRAME_WIDTH = 192;
 const FRAME_HEIGHT = 208;
@@ -16,16 +16,29 @@ type Action = keyof typeof ACTIONS;
 type Point = { x: number; y: number };
 
 export default function MikuPet() {
+  const [visible, setVisible] = useState(true);
   const layerRef = useRef<HTMLDivElement>(null);
+  const petRef = useRef<HTMLDivElement>(null);
+  const hitboxRef = useRef<HTMLButtonElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
+    const toggle = (event: Event) => {
+      setVisible((event as CustomEvent<{ visible: boolean }>).detail.visible);
+    };
+    window.addEventListener("portfolio-pet-visibility", toggle);
+    return () => window.removeEventListener("portfolio-pet-visibility", toggle);
+  }, []);
+
+  useEffect(() => {
     const layer = layerRef.current;
+    const pet = petRef.current;
+    const hitbox = hitboxRef.current;
     const canvas = canvasRef.current;
     const hero = document.querySelector<HTMLElement>("#home .hero-grid");
     const petSpace = document.querySelector<HTMLElement>("#home .hero-pet-space");
     const band = document.querySelector<HTMLElement>("#home .glitch-band");
-    if (!layer || !canvas || !hero || !band) return;
+    if (!visible || !layer || !pet || !hitbox || !canvas || !hero || !band) return;
 
     const context = canvas.getContext("2d");
     if (!context) return;
@@ -41,6 +54,7 @@ export default function MikuPet() {
     let waypoint = 0;
     let position: Point = { x: 0, y: 0 };
     let destinations: Point[] = [];
+    let drag: { pointerId: number; startX: number; startY: number; origin: Point; moved: boolean } | null = null;
 
     const layout = () => {
       const area = layer.getBoundingClientRect();
@@ -65,6 +79,12 @@ export default function MikuPet() {
             { x: area.width * 0.43, y: bandY },
           ];
       if (!previous || mobile) position = { ...destinations[0] };
+      else {
+        const petWidth = pet.getBoundingClientRect().width;
+        const petHeight = pet.getBoundingClientRect().height;
+        position.x = Math.max(petWidth / 2, Math.min(area.width - petWidth / 2, position.x));
+        position.y = Math.max(petHeight / 2, Math.min(area.height - petHeight / 2, position.y));
+      }
     };
 
     const setAction = (next: Action, now: number) => {
@@ -74,13 +94,85 @@ export default function MikuPet() {
       }
     };
 
+    const sendPosition = (dx: number, dy: number) => {
+      const area = layer.getBoundingClientRect();
+      window.dispatchEvent(new CustomEvent("portfolio-pet-position", {
+        detail: { x: area.left + position.x, y: area.top + position.y, dx, dy },
+      }));
+    };
+
+    const reactToClick = () => {
+      const now = performance.now();
+      setAction("jump", now);
+      pauseUntil = now + 1100;
+    };
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      hitbox.setPointerCapture(event.pointerId);
+      drag = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        origin: { ...position },
+        moved: false,
+      };
+      hitbox.classList.add("is-dragging");
+      pauseUntil = Infinity;
+    };
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      const deltaX = event.clientX - drag.startX;
+      const deltaY = event.clientY - drag.startY;
+      if (Math.hypot(deltaX, deltaY) > 5) drag.moved = true;
+      if (!drag.moved) return;
+      const area = layer.getBoundingClientRect();
+      const petWidth = pet.getBoundingClientRect().width;
+      const petHeight = pet.getBoundingClientRect().height;
+      const old = { ...position };
+      position.x = Math.max(petWidth / 2, Math.min(area.width - petWidth / 2, drag.origin.x + deltaX));
+      position.y = Math.max(petHeight / 2, Math.min(area.height - petHeight / 2, drag.origin.y + deltaY));
+      setAction(Math.abs(deltaY) > Math.abs(deltaX) * 1.5 ? "front" : deltaX < 0 ? "left" : "right", performance.now());
+      sendPosition(position.x - old.x, position.y - old.y);
+    };
+
+    const finishPointer = (event: PointerEvent) => {
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      const moved = drag.moved;
+      drag = null;
+      hitbox.classList.remove("is-dragging");
+      if (hitbox.hasPointerCapture(event.pointerId)) hitbox.releasePointerCapture(event.pointerId);
+      if (moved) {
+        let nearest = 0;
+        destinations.forEach((destination, index) => {
+          if (Math.hypot(destination.x - position.x, destination.y - position.y)
+            < Math.hypot(destinations[nearest].x - position.x, destinations[nearest].y - position.y)) nearest = index;
+        });
+        waypoint = (nearest - 1 + destinations.length) % destinations.length;
+        setAction("idle", performance.now());
+        pauseUntil = performance.now() + 3500;
+      } else {
+        reactToClick();
+      }
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      reactToClick();
+    };
+
     const draw = (now: number) => {
       if (stop) return;
       const dt = Math.min((now - (previous || now)) / 1000, 0.05);
       previous = now;
       const resting = reducedMotion.matches || document.hidden;
 
-      if (resting) {
+      if (drag) {
+        // Pointer movement controls the position until release.
+      } else if (resting) {
         setAction(reducedMotion.matches ? "idle" : "wave", now);
       } else if (now >= pauseUntil) {
         const target = destinations[(waypoint + 1) % destinations.length];
@@ -99,16 +191,13 @@ export default function MikuPet() {
           position.x += moveX;
           position.y += moveY;
           setAction(Math.abs(dy) > Math.abs(dx) * 1.5 ? "front" : dx < -4 ? "left" : "right", now);
-          const area = layer.getBoundingClientRect();
-          window.dispatchEvent(new CustomEvent("portfolio-pet-position", {
-            detail: { x: area.left + position.x, y: area.top + position.y, dx: moveX, dy: moveY },
-          }));
+          sendPosition(moveX, moveY);
         }
       }
 
-      const width = canvas.getBoundingClientRect().width;
-      const height = width * FRAME_HEIGHT / FRAME_WIDTH;
-      canvas.style.transform = `translate3d(${position.x - width / 2}px, ${position.y - height / 2}px, 0)`;
+      const width = pet.getBoundingClientRect().width;
+      const height = pet.getBoundingClientRect().height;
+      pet.style.transform = `translate3d(${position.x - width / 2}px, ${position.y - height / 2}px, 0)`;
 
       if (sprite.complete && sprite.naturalWidth) {
         const state = ACTIONS[action];
@@ -121,18 +210,34 @@ export default function MikuPet() {
     };
 
     layout();
+    hitbox.addEventListener("pointerdown", onPointerDown);
+    hitbox.addEventListener("pointermove", onPointerMove);
+    hitbox.addEventListener("pointerup", finishPointer);
+    hitbox.addEventListener("pointercancel", finishPointer);
+    hitbox.addEventListener("keydown", onKeyDown);
     frame = requestAnimationFrame(draw);
     window.addEventListener("resize", layout);
     return () => {
       stop = true;
       cancelAnimationFrame(frame);
+      hitbox.removeEventListener("pointerdown", onPointerDown);
+      hitbox.removeEventListener("pointermove", onPointerMove);
+      hitbox.removeEventListener("pointerup", finishPointer);
+      hitbox.removeEventListener("pointercancel", finishPointer);
+      hitbox.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("resize", layout);
     };
-  }, []);
+  }, [visible]);
 
   return (
     <div ref={layerRef} className="miku-pet-layer">
-      <canvas ref={canvasRef} width={FRAME_WIDTH} height={FRAME_HEIGHT} role="img" aria-label="初音未来在首页散步" />
+      {visible && (
+        <div ref={petRef} className="miku-pet">
+          <button ref={hitboxRef} type="button" className="miku-pet-hitbox" aria-label="点击初音未来让她跳跃，或拖动她">
+            <canvas ref={canvasRef} width={FRAME_WIDTH} height={FRAME_HEIGHT} aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

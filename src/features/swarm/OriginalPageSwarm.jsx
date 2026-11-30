@@ -18,6 +18,7 @@ const TARGETS = [
 export default function OriginalPageSwarm() {
   const [run, setRun] = useState(0);
   const [enabled, setEnabled] = useState(true);
+  const [petVisible, setPetVisible] = useState(true);
   const [engine, setEngine] = useState(null);
   const [, render] = useState(0);
   useEffect(() => {
@@ -115,9 +116,10 @@ export default function OriginalPageSwarm() {
   },[run,enabled]);
   return <>
     {engine && <div className="swarm-experience original-page-swarm" aria-hidden="true" style={{height:engine.height}}><ConstructionOverlay engine={engine}/><CursorLayer engine={engine} activeOnly/></div>}
-    <div className="original-swarm-controls" aria-label="鼠标绘制动画">
+    <div className="original-swarm-controls" aria-label="首页动画控制">
       <button onClick={()=>{window.scrollTo({top:0,behavior:'instant'});window.dispatchEvent(new Event('portfolio-motion-replay'));setRun(v=>v+1);setEnabled(true);}}>↻ 重播绘制</button>
       {enabled && <button onClick={()=>{setEnabled(false);window.dispatchEvent(new Event('portfolio-motion-skip'));}}>跳过动画</button>}
+      <button className="miku-pet-toggle" onClick={()=>{const visible=!petVisible;setPetVisible(visible);window.dispatchEvent(new CustomEvent('portfolio-pet-visibility',{detail:{visible}}));}}>{petVisible ? '关闭初音' : '唤回初音'}</button>
     </div>
   </>;
 }

@@ -7,20 +7,38 @@ export interface Props {
 const { direction = 'right' } = Astro.props;
 
 const technologies = [
-  "astro",
-  "vue",
-  "react",
-  "typeScript",
-  "tailwindcss",
-  "next",
-  "nodejs",
-  "HTML5",
-  "CSS3",
-  "javaScript",
-  "git",
-  "supabase",
-  "mysql",
-  "bash",
+  // 后端语言、框架与任务处理
+  { icon: "python", label: "Python" },
+  { icon: "django", label: "Django" },
+  { icon: "fastapi", label: "FastAPI" },
+  { icon: "celery", label: "Celery" },
+  { icon: "go", label: "Go" },
+  { icon: "nodejs", label: "Node.js" },
+
+  // 数据库、缓存与消息系统
+  { icon: "mysql", label: "MySQL" },
+  { icon: "postgresql", label: "PostgreSQL" },
+  { icon: "redis", label: "Redis" },
+  { icon: "rabbitmq", label: "RabbitMQ" },
+  { icon: "kafka", label: "Kafka" },
+  { icon: "supabase", label: "Supabase" },
+
+  // 前端基础、语言与框架
+  { icon: "HTML5", label: "HTML5" },
+  { icon: "CSS3", label: "CSS3" },
+  { icon: "javaScript", label: "JavaScript" },
+  { icon: "typeScript", label: "TypeScript" },
+  { icon: "react", label: "React" },
+  { icon: "next", label: "Next" },
+  { icon: "vue", label: "Vue" },
+  { icon: "astro", label: "Astro" },
+  { icon: "tailwindcss", label: "Tailwind CSS" },
+
+  // 系统与开发工具
+  { icon: "linux", label: "Linux" },
+  { icon: "ubuntu", label: "Ubuntu" },
+  { icon: "bash", label: "Bash" },
+  { icon: "git", label: "Git" },
 ];
 ---
 
@@ -39,15 +57,15 @@ const technologies = [
       [...technologies, ...technologies, ...technologies].map((tech) => (
         <div data-logo-item class="flex items-center gap-2 group transition-all duration-300">
           <img
-            src={`/svg/${tech}.svg`}
-            alt={tech}
+            src={`/svg/${tech.icon}.svg`}
+            alt={tech.label}
             class="h-7 w-auto object-contain transition-transform group-hover:scale-110 opacity-60"
             width="30"
             height="30"
             loading="lazy"
           />
           <span class="text-lg font-medium text-[var(--white-icon)]">
-            {tech.charAt(0).toUpperCase() + tech.slice(1)}
+            {tech.label}
           </span>
         </div>
       ))
