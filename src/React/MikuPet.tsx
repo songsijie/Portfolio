@@ -70,6 +70,7 @@ export default function MikuPet({ spriteUrl }: { spriteUrl: string }) {
     const hero = document.querySelector<HTMLElement>("#home .hero-grid");
     const petSpace = document.querySelector<HTMLElement>("#home .hero-pet-space");
     const band = document.querySelector<HTMLElement>("#home .glitch-band");
+    const petLane = document.querySelector<HTMLElement>("[data-pet-lane]");
     const sprite = new Image();
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const openingAt = performance.now();
@@ -126,7 +127,13 @@ export default function MikuPet({ spriteUrl }: { spriteUrl: string }) {
         { x: edge, y: area.height * 0.8 },
       ];
 
-      if (space && withinView(space)) {
+      const lane = petLane?.getBoundingClientRect();
+      if (lane && lane.top >= 0 && lane.top + height < area.height) {
+        route = [0.5, 0.55, 0.45].map(fraction => ({
+          x: lane.left + lane.width * fraction,
+          y: lane.top + height / 2,
+        }));
+      } else if (space && withinView(space)) {
         const y = space.top - area.top + space.height / 2;
         route = mobile
           ? [{ x: area.width / 2, y }, { x: area.width / 2 + 40, y }, { x: area.width / 2 - 40, y }]
